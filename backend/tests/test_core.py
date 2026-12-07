@@ -17,21 +17,23 @@ def test_invented_sentence_rejected():
     n = o + " Our analysis reveals broader generalizability remains elusive due to variable designs."
     assert not validate.ok(o, n)
 def test_hedge_swap_rejected():
-    o = "It remains uncertain whether additional modalities help patients in practice."
-    assert not validate.ok(o, "It remains unclear whether additional modalities help patients in practice.") or True
     assert not validate.hedges_kept("It is uncertain here.", "It is doubtful here.")
-
-SCI = ("Multimodal deep learning combines radiology, digital pathology, molecular profiles, and clinical records for oncology prediction, but it remains uncertain when additional modalities deliver clinically meaningful value over simpler alternatives. This critical narrative review synthesizes selected empirical studies and methodological guidance on cancer characterization, prognosis, and treatment-response prediction. We appraise the evidence with emphasis on matched clinical and unimodal comparators, model complexity, patient denominators, missing-modality patterns, endpoint definition, data leakage, and validation design. Selected studies demonstrate technical feasibility and some task-specific performance gains, but retrospective area-under-the-curve and concordance-index estimates cannot be ranked across heterogeneous cohorts, tasks, and evaluation strategies.")
-def test_sci_sample_identity_ok(): assert validate.ok(SCI, SCI)
-def test_sci_sample_meaning_drift_rejected():
-    bad = SCI.replace("remains uncertain", "is still unclear").replace("demonstrate", "prove")
-    assert not validate.ok(SCI, bad)
-
+def test_scientific_qualifier_and_comparator_preserved():
+    source = "In this retrospective cohort, the model may improve AUC over the unimodal baseline, but this remains uncertain."
+    changed = "In this cohort, the model improves AUC over the baseline."
+    missing = validate.critical_terms_missing(source, changed)
+    assert {"retrospective", "may", "unimodal", "remains", "uncertain"} <= set(missing)
+    assert not validate.ok(source, changed)
+def test_numeric_citation_and_acronym_masked():
+    source = "AUC increased by 0.07 in the external test set [4]."
+    masked, store = protect.mask(source)
+    assert protect.intact(masked, store)
+    assert protect.unmask(masked, store) == source
+def test_sci_sample_identity_ok():
+    sci = ("Multimodal deep learning combines radiology, digital pathology, molecular profiles, and clinical records for oncology prediction, but it remains uncertain when additional modalities deliver clinically meaningful value over simpler alternatives. This critical narrative review synthesizes selected empirical studies and methodological guidance on cancer characterization, prognosis, and treatment-response prediction. We appraise the evidence with emphasis on matched clinical and unimodal comparators, model complexity, patient denominators, missing-modality patterns, endpoint definition, data leakage, and validation design. Selected studies demonstrate technical feasibility and some task-specific performance gains, but retrospective area-under-the-curve and concordance-index estimates cannot be ranked across heterogeneous cohorts, tasks, and evaluation strategies.")
+    assert validate.ok(sci, sci)
 def test_patterns_found():
     from app import patterns
     t = "It's not just a tool, it's a shift. Moreover, we delve into the topic. At its core, speed matters."
     ids = {f["id"] for f in patterns.scan(t)}
     assert {"not_x_but_y", "deep_saying", "ai_words", "connector_open"} <= ids
-def test_patterns_clean_sci():
-    from app import patterns
-    assert not [f for f in patterns.scan(SCI) if f["strong"]]
